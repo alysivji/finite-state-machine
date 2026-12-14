@@ -18,6 +18,92 @@ def test_state_machine_requires_state_instance_variable():
         LightSwitch()
 
 
+def test_available_transitions_follow_current_state():
+    class Door(StateMachine):
+        state = "closed"
+
+        @transition(source=["closed", "open"], target="open")
+        def open(self):
+            pass
+
+        @transition(source="closed", target="locked")
+        def lock(self):
+            pass
+
+        @transition(source="open", target="closed")
+        def close(self):
+            pass
+
+    door = Door()
+    assert [action.name for action in door.available_transitions()] == ["lock", "open"]
+    door.open()
+    assert [action.name for action in door.available_transitions()] == ["close", "open"]
+    door.close()
+    door.lock()
+    assert door.available_transitions() == []
+    assert [action.name for action in Door.all_transitions()] == [
+        "close",
+        "lock",
+        "open",
+    ]
+
+
+def test_transition_discovery_respects_inheritance_and_class_boundaries():
+    class Base(StateMachine):
+        state = "ready"
+
+        @transition(source="ready", target="done")
+        def finish(self):
+            pass
+
+        @transition(source="ready", target="cancelled")
+        def cancel(self):
+            pass
+
+    class Child(Base):
+        def cancel(self):
+            pass
+
+    class Unrelated(StateMachine):
+        state = "ready"
+
+    assert [action.name for action in Child().available_transitions()] == ["finish"]
+    assert [action.name for action in Base().available_transitions()] == [
+        "cancel",
+        "finish",
+    ]
+    assert Unrelated.all_transitions() == []
+    assert Unrelated().available_transitions() == []
+
+
+@pytest.mark.asyncio
+async def test_available_async_transition_checks_condition_only_on_call():
+    async def can_finish(machine, *, allowed):
+        return allowed
+
+    class Task(StateMachine):
+        state = False
+
+        @transition(
+            source=False, target=True, conditions=[can_finish], on_error="failed"
+        )
+        async def finish(self, *, allowed):
+            return "finished"
+
+    task = Task()
+    (action,) = task.available_transitions()
+    assert action.name == "finish"
+    assert action.source == [False]
+    assert action.target is True
+    assert action.conditions == [can_finish]
+    assert action.on_error == "failed"
+    with pytest.raises(ConditionsNotMet):
+        await task.finish(allowed=False)
+    assert task.state is False
+    assert await task.finish(allowed=True) == "finished"
+    assert task.available_transitions() == []
+
+
 class TestSourceTargetParameterTypes:
     class StateEnum(Enum):
         SOME_STATE = "some_state"

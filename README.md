@@ -140,6 +140,16 @@ InvalidStartState:
 
 The [examples](/examples) folder contains additional workflows.
 
+Call `turnstile.available_transitions()` to list the transitions whose source
+includes the current state. For a newly created `Turnstile`,
+`[action.name for action in turnstile.available_transitions()]` returns
+`['insert_coin']`. Conditions are checked when you call the transition method
+with its arguments.
+
+`Turnstile.all_transitions()` lists the same transition metadata for every
+state. Each entry contains the method name, source states, target state,
+conditions, and error state.
+
 ## Asynchronous Support
 
 `finite-state-machine` can be used to build
