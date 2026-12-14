@@ -40,6 +40,7 @@ def test_available_transitions_follow_current_state():
     assert [action.name for action in door.available_transitions()] == ["close", "open"]
     door.close()
     door.lock()
+    # Locked is a terminal state in this fixture to test the empty result.
     assert door.available_transitions() == []
     assert [action.name for action in Door.all_transitions()] == [
         "close",
