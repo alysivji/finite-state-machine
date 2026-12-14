@@ -1,8 +1,9 @@
 import asyncio
 from enum import Enum
 import functools
+import inspect
 import types
-from typing import NamedTuple, Union
+from typing import List, NamedTuple, Union
 
 from .exceptions import ConditionsNotMet, InvalidStartState
 
@@ -14,6 +15,16 @@ class StateMachine:
         except AttributeError:
             raise ValueError("Need to set a state instance variable")
 
+    @classmethod
+    def all_transitions(cls) -> List["TransitionDetails"]:
+        """Return metadata for the machine's decorated transition methods."""
+        return _collect_transitions(cls)
+
+    def available_transitions(self) -> List["TransitionDetails"]:
+        """Return transitions from the current state without evaluating conditions."""
+        state = self.state
+        return [action for action in self.all_transitions() if state in action.source]
+
 
 class TransitionDetails(NamedTuple):
     name: str
@@ -21,6 +32,14 @@ class TransitionDetails(NamedTuple):
     target: Union[bool, int, str]
     conditions: list
     on_error: Union[bool, int, str]
+
+
+def _collect_transitions(cls) -> List[TransitionDetails]:
+    return [
+        func._fsm
+        for _, func in inspect.getmembers(cls, predicate=inspect.isfunction)
+        if hasattr(func, "_fsm")
+    ]
 
 
 class transition:

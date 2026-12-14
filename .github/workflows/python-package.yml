@@ -13,11 +13,11 @@ jobs:
   lint-n-style:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python 3.9
-      uses: actions/setup-python@v2
+    - uses: actions/checkout@v6
+    - name: Set up Python 3.10
+      uses: actions/setup-python@v6
       with:
-        python-version: 3.9
+        python-version: "3.10"
     - name: Install dependencies
       run: pip install flake8 black
     - name: Lint with Flake8
@@ -29,17 +29,27 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.6", "3.7", "3.8", "3.9", "3.10"]
+        include:
+        - python-version: "3.6"
+          python-image: "3.6.15"
+        - python-version: "3.7"
+          python-image: "3.7.17"
+        - python-version: "3.8"
+          python-image: "3.8.20"
+        - python-version: "3.9"
+          python-image: "3.9"
+        - python-version: "3.10"
+          python-image: "3.10"
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v2
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        make install
-        pip install codecov
+    - uses: actions/checkout@v6
+    # The Ubuntu runner no longer provides toolcache builds for older Python versions.
     - name: Test with pytest
-      run: make test-cov
+      env:
+        PYTHON_IMAGE: python:${{ matrix.python-image }}
+      run: |
+        docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+          "$PYTHON_IMAGE" sh -ec '
+            python -m pip install -r requirements_dev.txt
+            python -m pytest --cov finite_state_machine/ --cov examples/ --cov-report term --cov-report xml
+          '
     - uses: codecov/codecov-action@v1
